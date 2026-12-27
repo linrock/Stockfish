@@ -175,20 +175,10 @@ void FullThreats::list_changed_rows(Color                   perspective,
                                     const ThreatWeightType* weights,
                                     RowLists&               lists,
                                     bool                    takeBack) {
-    const unsigned orient    = OrientTBL[ksq] ^ (56 * perspective);
-    const unsigned pair_swap = 0x88 * perspective;
-    const auto*    lut1_flat = &threat_luts.lut1[0][0];
-
     for (const auto& dirty : diff.list)
     {
-        const u32      raw   = dirty.raw();
-        const unsigned from  = u8(raw) ^ orient;
-        const unsigned to    = u8(raw >> 8) ^ orient;
-        const unsigned pair  = u8(raw >> 16);
-        const auto&    plut2 = threat_luts.lut2[(pair >> 4) & 7];
-
-        const IndexType index = lut1_flat[pair ^ pair_swap][from < to] + plut2[from][to];
-
+        const auto index = make_index(perspective, dirty.pc(), dirty.pc_sq(), dirty.threatened_sq(),
+                                      dirty.threatened_pc(), ksq);
         lists.push(RowLists::fetched_row(weights, index), dirty.add() != takeBack,
                    index < Dimensions);
     }
@@ -200,30 +190,16 @@ void FullThreats::list_changed_rows_both(Square                  white_ksq,
                                          const ThreatWeightType* weights,
                                          RowLists&               white_lists,
                                          RowLists&               black_lists) {
-    const unsigned w_orient  = OrientTBL[white_ksq];
-    const unsigned b_orient  = OrientTBL[black_ksq] ^ 56;
-    const auto*    lut1_flat = &threat_luts.lut1[0][0];
-
     for (const auto& dirty : diff.list)
     {
-        const u32      raw   = dirty.raw();
-        const unsigned from  = u8(raw);
-        const unsigned to    = u8(raw >> 8);
-        const unsigned pair  = u8(raw >> 16);
-        const auto&    plut2 = threat_luts.lut2[(pair >> 4) & 7];
+        const auto push = [&](Color perspective, Square ksq, RowLists& lists) {
+            const auto index = make_index(perspective, dirty.pc(), dirty.pc_sq(),
+                                          dirty.threatened_sq(), dirty.threatened_pc(), ksq);
+            lists.push(RowLists::fetched_row(weights, index), dirty.add(), index < Dimensions);
+        };
 
-        const unsigned  w_from      = from ^ w_orient;
-        const unsigned  w_to        = to ^ w_orient;
-        const IndexType white_index = lut1_flat[pair][w_from < w_to] + plut2[w_from][w_to];
-
-        const unsigned  b_from      = from ^ b_orient;
-        const unsigned  b_to        = to ^ b_orient;
-        const IndexType black_index = lut1_flat[pair ^ 0x88][b_from < b_to] + plut2[b_from][b_to];
-
-        white_lists.push(RowLists::fetched_row(weights, white_index), dirty.add(),
-                         white_index < Dimensions);
-        black_lists.push(RowLists::fetched_row(weights, black_index), dirty.add(),
-                         black_index < Dimensions);
+        push(WHITE, white_ksq, white_lists);
+        push(BLACK, black_ksq, black_lists);
     }
 }
 
