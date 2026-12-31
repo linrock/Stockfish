@@ -1307,6 +1307,8 @@ moves_loop:  // When in check, search starts here
                         continue;
                 }
 
+                prefetch(tt.get_cluster(pos.prefetch_key(move)));
+
                 // SEE based pruning for captures and checks.
                 // Avoid pruning sacrifices of our last piece for stalemate.
                 int margin = 173 * depth + captHist * 33 / 1024;
@@ -1343,6 +1345,8 @@ moves_loop:  // When in check, search starts here
                 }
 
                 lmrDepth = std::max(lmrDepth, 0);
+
+                prefetch(tt.get_cluster(pos.prefetch_key(move)));
 
                 // Prune moves with negative SEE
                 if (!pos.see_ge(move, -25 * lmrDepth * lmrDepth))
@@ -1871,6 +1875,8 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
                     bestValue = std::max(bestValue, futilityValue);
                     continue;
                 }
+
+                prefetch(tt.get_cluster(pos.prefetch_key(move)));
 
                 // If static exchange evaluation is low enough, we can prune
                 if (!pos.see_ge(move, alpha - futilityBase))
